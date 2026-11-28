@@ -4,10 +4,6 @@ A reusable capability-based controller architecture for Home Assistant, separati
 
 This repository was prepared with the assistance of ChatGPT in organizing, writing, and translating my ideas. There might be some mistakes.
 
-# A Reusable Capability-Based Controller Architecture for Home Assistant
-
-Separating control intent, execution permission, and device operation.
-
 ## Overview
 
 This repository accompanies my article on a capability-based controller architecture for Home Assistant. It contains reference blueprints and configuration examples adapted from my personal Home Assistant system, together with a minimal lighting demo using the same Power Controller blueprint.
@@ -23,11 +19,13 @@ The examples illustrate how these design principles can be reused across lightin
 
 ## Minimal lighting demo
 
-[Progressive Control Example](examples/demo/progressive_control_example.yaml) is a single Home Assistant package demonstrating a minimal working configuration of the Power Controller. Unlike the reference excerpts below, it is designed to be used after adapting three existing entity IDs and installing one blueprint.
+[Progressive Control Example](examples/demo/progressive_control_example.yaml) is a single Home Assistant package demonstrating a minimal demonstration configuration of the Power Controller. Unlike the reference excerpts below, it is designed to be used after adapting three existing entity IDs and installing one blueprint.
 
 It illustrates presence-based control, an illuminance guard, TV Focus and Reading Mode priority resolution, manual pause, procedural execution restrictions, and reconciliation after release. It uses simple on/off operation, without profile application scripts or other system-specific dependencies. Profile coordination discussed in the companion article is outside the scope of this demo.
 
 ### Installation
+
+Requires Home Assistant Core 2024.10 or later for the blueprint syntax. This is a syntax minimum, not a verified runtime compatibility claim.
 
 Copy the two files to the following suggested locations in your Home Assistant configuration directory:
 
@@ -47,9 +45,41 @@ Replace all occurrences of `binary_sensor.room_presence`, `sensor.room_illuminan
 
 Use a test light and disable competing automations while exploring the demo.
 
+### Generated entities
+
+| Entity ID | Purpose |
+| --- | --- |
+| `input_boolean.room_tv_focus` | TV activity request |
+| `input_boolean.room_reading_mode` | Reading activity request |
+| `input_boolean.room_manual_pause` | Manual execution restriction |
+| `input_boolean.room_procedural_session` | Procedural execution restriction |
+| `binary_sensor.room_lux_guard` | Activation-only illuminance guard |
+| `binary_sensor.room_light_power_target` | Baseline intent |
+| `sensor.room_light_power_override` | Prioritized activity intent |
+| `binary_sensor.room_light_power_blocked` | Execution restriction |
+| `sensor.room_unused_profile_override` | Neutral placeholder avoiding the blueprint's default `input_select.void_sel`; unused for profile application in simple mode |
+
+The package also creates the `[Demo] Room Light Power Controller` automation using the published Power Controller in `simple` mode. Power Override is optional in the blueprint, but Power Blocked is required; an always-off binary sensor can represent no restrictions in a baseline-only configuration.
+
 ### Exploring the demo
 
-Start with all four activity and restriction helpers off. Observe the Power Target as presence and illuminance change. Enable TV Focus, then Reading Mode, and release them in reverse order to observe the Override handoff. Enable Manual Pause or Procedural Session, change an activity or manually operate the light, and release both restrictions to observe reconciliation.
+Start with illuminance below 100 lux and all four activity and restriction helpers off. Observe the Power Target as presence and illuminance change. Enable TV Focus, then Reading Mode, and release them in reverse order to observe the Override handoff. Enable Manual Pause or Procedural Session, change an activity or manually operate the light, and release both restrictions to observe reconciliation.
+
+With presence on and illuminance below 100 lux throughout, the following sequence illustrates expected behavior after each change settles:
+
+| Step (cumulative) | Target | Override | Blocked | Light |
+| --- | --- | --- | --- | --- |
+| Establish presence | on | none | off | on |
+| Enable TV Focus | on | off | off | off |
+| Enable Reading Mode | on | on | off | on |
+| Release Reading Mode | on | off | off | off |
+| Release TV Focus | on | none | off | on |
+| Enable Manual Pause | on | none | on | on |
+| Enable TV Focus | on | off | on | on |
+| Release Manual Pause | on | off | off | off |
+| Release TV Focus | on | none | off | on |
+
+Manual changes made while paused may be replaced on release. If both restrictions are active, both must be released. Reading Mode deliberately bypasses presence and illuminance; release it when reading ends or add a presence condition to its Override branch. Above 100 lux, baseline activation is inhibited when the light is off, but a valid `on` Override can still activate it. The demo uses a simplified threshold without hysteresis. If presence is unavailable, Target is unavailable; execution is suspended unless a valid Override exists. Unavailable illuminance does not block baseline activation.
 
 The session helper represents an execution restriction only; it does not implement a waking routine. The blueprint is event-driven and does not continuously enforce device state. If necessary, change an input or release a restriction to initiate evaluation after startup.
 
