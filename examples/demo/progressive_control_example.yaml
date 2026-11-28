@@ -1,0 +1,107 @@
+# Progressive Control Example — minimal lighting Power Controller demo
+#
+# Installation:
+# 1. Copy blueprints/controllers/power_controller_bp.yaml from the repository to
+#    /config/blueprints/automation/ha_controller/power_controller_bp.yaml
+# 2. Save this file in /config/packages/progressive_control_example.yaml.
+#    If packages are not enabled, merge the following into configuration.yaml:
+#      homeassistant:
+#        packages: !include_dir_named packages
+# 3. Replace binary_sensor.room_presence, sensor.room_illuminance and
+#    light.room_main with existing entities (all occurrences).
+# 4. Check configuration and restart Home Assistant. Verify generated entity IDs
+#    match the blueprint inputs below; adjust references if necessary.
+#    Disable other automations controlling the test light to isolate the demo.
+#
+# Test: start with all four helpers off. Change presence, then enable TV Focus,
+# enable Reading Mode, release Reading Mode, and release TV Focus.
+# Enable Manual Pause or Procedural Session, change an activity, then release
+# both restrictions to reconcile. The session helper alone runs no procedure.
+# The controller is event-driven: change an input or release a restriction to
+# initiate evaluation if no relevant event occurs after startup.
+
+input_boolean:
+  # Activity requests (these may later be driven by other automations).
+  room_tv_focus:
+    name: Room TV Focus
+
+  room_reading_mode:
+    name: Room Reading Mode
+
+  # Execution restrictions (release explicitly when the intervention ends).
+  room_manual_pause:
+    name: Room Manual Pause
+
+  room_procedural_session:
+    name: Room Procedural Session
+
+template:
+  - binary_sensor:
+      # Environmental decision: prevent activation above 100 lux.
+      - name: "Room Lux Guard"
+        unique_id: room_lux_guard
+        availability: >-
+          {{ is_number(states('sensor.room_illuminance')) }}
+        state: >-
+          {{ states('sensor.room_illuminance') | float(0) > 100 }}
+
+      # Baseline intent: presence with an activation-only illuminance guard.
+      # For a presence-only baseline, replace state with:
+      # {{ is_state('binary_sensor.room_presence', 'on') }}
+      # Missing illuminance does not block activation in this demo.
+      - name: "Room Light Power Target"
+        unique_id: room_light_power_target
+        availability: >-
+          {{ states('binary_sensor.room_presence') in ['on', 'off'] }}
+        state: >-
+          {% set presence = is_state('binary_sensor.room_presence', 'on') %}
+          {% set lux_guard = is_state('binary_sensor.room_lux_guard', 'on') %}
+          {% set light_on = is_state('light.room_main', 'on') %}
+
+          {{ presence and (not lux_guard or light_on) }}
+
+      # Execution restriction: blocks both Target and Override.
+      # Both restrictions must be released before execution resumes.
+      - name: "Room Light Power Blocked"
+        unique_id: room_light_power_blocked
+        state: >-
+          {% set pause = is_state('input_boolean.room_manual_pause', 'on') %}
+          {% set session = is_state('input_boolean.room_procedural_session', 'on') %}
+
+          {{ pause or session }}
+
+  - sensor:
+      # Prioritized intent: Reading > TV Focus > baseline Target.
+      # 'none' delegates to the current Target; it is not an off request.
+      - name: "Room Light Power Override"
+        unique_id: room_light_power_override
+        state: >-
+          {% set tv = is_state('input_boolean.room_tv_focus', 'on') %}
+          {% set reading = is_state('input_boolean.room_reading_mode', 'on') %}
+
+          {% if reading %}
+            on
+          {% elif tv %}
+            off
+          {% else %}
+            none
+          {% endif %}
+
+      # Neutral placeholder for the unused profile override input.
+      - name: "Room Unused Profile Override"
+        unique_id: room_unused_profile_override
+        state: "{{ 'none' }}"
+
+automation:
+  # Reuse the published blueprint in simple mode; no scene script is needed.
+  - id: room_light_power_controller_demo
+    alias: "[Demo] Room Light Power Controller"
+    use_blueprint:
+      path: ha_controller/power_controller_bp.yaml
+      input:
+        actuator_entity: light.room_main
+        power_target: binary_sensor.room_light_power_target
+        power_override: sensor.room_light_power_override
+        power_blocked: binary_sensor.room_light_power_blocked
+        on_mode: simple
+        profile_override: sensor.room_unused_profile_override
