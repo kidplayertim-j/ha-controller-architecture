@@ -21,7 +21,7 @@
 # initiate evaluation if no relevant event occurs after startup.
 
 input_boolean:
-  # Activity requests (these may later be driven by other automations).
+  # Activity requests (these may later be driven by other automations or replaced by entity's state).
   room_tv_focus:
     name: Room TV Focus
 
