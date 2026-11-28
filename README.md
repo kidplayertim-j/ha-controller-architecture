@@ -1,7 +1,8 @@
 # ha-controller-architecture
-A reusable capability-based controller architecture for Home Assistant, separating control intent, execution permission, and device operation. Includes reference blueprints and configuration examples accompanying the Home Assistant Community article.
 
-*This repository was prepared with the assistance of ChatGPT in organizing, writing, and translating my ideas. There might be some mistakes.*
+A reusable capability-based controller architecture for Home Assistant, separating control intent, execution permission, and device operation. Includes reference blueprints, configuration examples, and a minimal demonstration package.
+
+This repository was prepared with the assistance of ChatGPT in organizing, writing, and translating my ideas. There might be some mistakes.
 
 # A Reusable Capability-Based Controller Architecture for Home Assistant
 
@@ -9,15 +10,50 @@ Separating control intent, execution permission, and device operation.
 
 ## Overview
 
-This repository accompanies my article on a capability-based controller architecture for Home Assistant. It contains reference blueprints and configuration examples adapted from my personal Home Assistant system.
+This repository accompanies my article on a capability-based controller architecture for Home Assistant. It contains reference blueprints and configuration examples adapted from my personal Home Assistant system, together with a minimal lighting demo using the same Power Controller blueprint.
 
-The architecture separates what a device should do from whether automatic execution is permitted and how the device is operated. A capability may have a baseline **Target**, an optional **Override**, and an **Execution Gate**. The effective target is resolved from the applicable decision inputs. Controllers evaluate execution conditions and act on relevant events rather than continuously enforcing the desired state.
+The architecture separates what a device should do from whether automatic execution is permitted and how the device is operated. A capability may have a baseline Target, an optional Override, and an Execution Gate. The effective target is resolved from the applicable decision inputs. Controllers evaluate execution conditions and act on relevant events rather than continuously enforcing the desired state.
 
 The examples illustrate how these design principles can be reused across lighting, circulation fans, and curtains without requiring identical controller implementations.
 
-## Related article
+## Related articles
 
-*A Reusable Capability-Based Controller Architecture for Home Assistant* — Home Assistant Community. The article link will be added upon publication.
+- [A Reusable Capability-Based Controller Architecture for Home Assistant](https://community.home-assistant.io/t/a-reusable-capability-based-controller-architecture-for-home-assistant/1036751) — Home Assistant Community.
+- *From Simple Automations to Coordinated Control in Home Assistant* — companion application article (link to be added upon publication).
+
+## Minimal lighting demo
+
+[Progressive Control Example](examples/demo/progressive_control_example.yaml) is a single Home Assistant package demonstrating a minimal working configuration of the Power Controller. Unlike the reference excerpts below, it is designed to be used after adapting three existing entity IDs and installing one blueprint.
+
+It illustrates presence-based control, an illuminance guard, TV Focus and Reading Mode priority resolution, manual pause, procedural execution restrictions, and reconciliation after release. It uses simple on/off operation, without profile application scripts or other system-specific dependencies. Profile coordination discussed in the companion article is outside the scope of this demo.
+
+### Installation
+
+Copy the two files to the following suggested locations in your Home Assistant configuration directory:
+
+| Repository file | Home Assistant path |
+| --- | --- |
+| [Power Controller blueprint](blueprints/controllers/power_controller_bp.yaml) | `/config/blueprints/automation/ha_controller/power_controller_bp.yaml` |
+| [Demo package](examples/demo/progressive_control_example.yaml) | `/config/packages/progressive_control_example.yaml` |
+
+If packages are not already enabled, merge the following into `configuration.yaml` (do not duplicate an existing `homeassistant:` key):
+
+```yaml
+homeassistant:
+  packages: !include_dir_named packages
+```
+
+Replace all occurrences of `binary_sensor.room_presence`, `sensor.room_illuminance`, and `light.room_main` in the demo with your existing entities. Check configuration and restart Home Assistant. Verify the generated entity IDs match the references in the package. If you choose another blueprint location, update `use_blueprint.path` accordingly; it is relative to `blueprints/automation/`.
+
+Use a test light and disable competing automations while exploring the demo.
+
+### Exploring the demo
+
+Start with all four activity and restriction helpers off. Observe the Power Target as presence and illuminance change. Enable TV Focus, then Reading Mode, and release them in reverse order to observe the Override handoff. Enable Manual Pause or Procedural Session, change an activity or manually operate the light, and release both restrictions to observe reconciliation.
+
+The session helper represents an execution restriction only; it does not implement a waking routine. The blueprint is event-driven and does not continuously enforce device state. If necessary, change an input or release a restriction to initiate evaluation after startup.
+
+The demo has been prepared against the published blueprint but has not yet been validated on a live Home Assistant installation.
 
 ## Reference files
 
@@ -51,7 +87,7 @@ The examples illustrate how these design principles can be reused across lightin
 
 ## Notes on the reference configurations
 
-These files are intended for reading alongside the article. They are **not standalone, ready-to-install packages** or a complete Home Assistant configuration.
+Except for the minimal lighting demo described above, these examples are intended for reading alongside the article. They are not standalone, ready-to-install packages or a complete Home Assistant configuration.
 
 - Original entity IDs, blueprint references, and device-specific parameters are generally retained. Repository paths are organized for reading and do not necessarily match the original deployment paths.
 - Display names, descriptions, comments, and diagnostic messages have been translated into English where applicable. Selected configurations have been excerpted and minor corrections made for publication.
