@@ -1,5 +1,8 @@
 # Progressive Control Example — minimal lighting Power Controller demo
 #
+# Requires Home Assistant Core 2024.10 or later (syntax minimum).
+# Power-only demo; no Profile Controller or waking routine is included.
+#
 # Installation:
 # 1. Copy blueprints/controllers/power_controller_bp.yaml from the repository to
 #    /config/blueprints/automation/ha_controller/power_controller_bp.yaml
@@ -13,10 +16,11 @@
 #    match the blueprint inputs below; adjust references if necessary.
 #    Disable other automations controlling the test light to isolate the demo.
 #
-# Test: start with all four helpers off. Change presence, then enable TV Focus,
+# Test: use illuminance below 100 lux and start with all four helpers off. Change presence, then enable TV Focus,
 # enable Reading Mode, release Reading Mode, and release TV Focus.
 # Enable Manual Pause or Procedural Session, change an activity, then release
-# both restrictions to reconcile. The session helper alone runs no procedure.
+# both restrictions to reconcile. Manual changes may be replaced on release.
+# The session helper alone runs no procedure.
 # The controller is event-driven: change an input or release a restriction to
 # initiate evaluation if no relevant event occurs after startup.
 
@@ -37,7 +41,8 @@ input_boolean:
 
 template:
   - binary_sensor:
-      # Environmental decision: prevent activation above 100 lux.
+      # Environmental decision: prevent baseline activation above 100 lux.
+      # Simplified threshold without hysteresis.
       - name: "Room Lux Guard"
         unique_id: room_lux_guard
         availability: >-
@@ -49,6 +54,8 @@ template:
       # For a presence-only baseline, replace state with:
       # {{ is_state('binary_sensor.room_presence', 'on') }}
       # Missing illuminance does not block activation in this demo.
+      # Invalid presence makes Target unavailable; a valid Override can
+      # still take priority.
       - name: "Room Light Power Target"
         unique_id: room_light_power_target
         availability: >-
@@ -72,6 +79,8 @@ template:
 
   - sensor:
       # Prioritized intent: Reading > TV Focus > baseline Target.
+      # Reading intentionally bypasses presence and illuminance; release it
+      # when reading ends, or add presence to the reading condition.
       # 'none' delegates to the current Target; it is not an off request.
       - name: "Room Light Power Override"
         unique_id: room_light_power_override
@@ -88,6 +97,8 @@ template:
           {% endif %}
 
       # Neutral placeholder for the unused profile override input.
+      # Explicitly avoids the blueprint default input_select.void_sel;
+      # no profile is applied in simple mode.
       - name: "Room Unused Profile Override"
         unique_id: room_unused_profile_override
         state: "{{ 'none' }}"
